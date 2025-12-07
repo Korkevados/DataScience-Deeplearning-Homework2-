@@ -1,0 +1,10 @@
+========================================
+       LFW DATASET STATISTICS REPORT
+========================================
+1. Total People:            5749
+2. Total Images:            13233
+3. Most Common Resolution:  250x250 (Uniform Size)
+4. People with 1 Image:     4069
+5. Person with Most Images: George_W_Bush (530 images)
+6. Image Formats Found:     .jpg
+========================================
