@@ -40,13 +40,19 @@ class LFWPairDataset(Dataset):
         self.use_augmentation = use_augmentation
         self.augmentation_repeats = augmentation_repeats
         
-        # Load normalization stats
-        try:
-            stats = np.load(Config.NORMALIZATION_STATS_PATH, allow_pickle=True).item()
-            self.mean = [stats['mean']] # Single channel
-            self.std = [stats['std']]   # Single channel
-        except Exception:
-            print("Warning: Normalization stats not found. Using default [0.5, 0.5].")
+        # Load normalization stats (optional)
+        if Config.USE_DATA_STATS:
+            try:
+                stats = np.load(Config.NORMALIZATION_STATS_PATH, allow_pickle=True).item()
+                self.mean = [float(stats.get("mean", 0.5))]  # single channel
+                self.std = [float(stats.get("std", 0.5))]
+            except Exception as e:
+                print(f"Warning: could not load normalization stats from {Config.NORMALIZATION_STATS_PATH}: {e}")
+                print("Falling back to default mean/std = 0.5")
+                self.mean = [0.5]
+                self.std = [0.5]
+        else:
+            # Explicitly disable data-dependent normalization
             self.mean = [0.5]
             self.std = [0.5]
 

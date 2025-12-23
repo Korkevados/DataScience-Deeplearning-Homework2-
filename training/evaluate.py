@@ -10,6 +10,7 @@ import os
 from utils.config import Config
 from data_utils.dataset import LFWPairDataset
 from data_utils.lfw_pairs_protocol import parse_lfw_pairs_file
+from utils.visualize import visualize_pairs
 
 class OneShotEvaluator:
     """
@@ -156,10 +157,42 @@ class OneShotEvaluator:
         print(f"F1 Score:  {f1:.4f}")
         print(f"ROC AUC:   {auc:.4f}")
         print("="*30)
-        
+
+        # Save confusion matrix image
         self._plot_confusion_matrix(all_labels, all_preds)
-        
-        return accuracy
+
+        # Save one correct and one incorrect prediction visualization (if available)
+        # We pick the first index of each type for simplicity.
+        correct_indices = np.where(all_preds == all_labels)[0]
+        incorrect_indices = np.where(all_preds != all_labels)[0]
+
+        def _save_example(idx: int, tag: str) -> None:
+            if idx is None:
+                return
+            pair = test_pairs[int(idx)]
+            ds = LFWPairDataset(pairs_path=None, is_train=False, use_augmentation=False)
+            ds.pairs = [pair]
+            loader = torch.utils.data.DataLoader(ds, batch_size=1, shuffle=False, num_workers=0)
+            with torch.no_grad():
+                for img1, img2, labels in loader:
+                    img1 = img1.to(self.device)
+                    img2 = img2.to(self.device)
+                    # Use precomputed probability for this pair
+                    prob = float(all_probs[int(idx)])
+                    visualize_pairs(img1[0], img2[0], float(labels[0].item()), prob, f"test_{tag}")
+                    break
+
+        _save_example(int(correct_indices[0]) if correct_indices.size > 0 else None, "correct")
+        _save_example(int(incorrect_indices[0]) if incorrect_indices.size > 0 else None, "incorrect")
+
+        return {
+            "threshold": float(threshold),
+            "accuracy": float(accuracy),
+            "precision": float(precision),
+            "recall": float(recall),
+            "f1": float(f1),
+            "roc_auc": float(auc),
+        }
 
     def _generate_test_pairs(self, num_trials):
         """Generates random pairs from test people."""
@@ -195,12 +228,21 @@ class OneShotEvaluator:
         return pairs
 
     def _plot_confusion_matrix(self, labels, preds):
-        """
-        Compute confusion matrix but do not save an image to disk.
-
-        We still calculate it in case you want to extend this method to
-        print or log the matrix, but we avoid creating PNG files in the
-        results directory.
-        """
-        _ = confusion_matrix(labels, preds)
+        cm = confusion_matrix(labels, preds)
+        plt.figure(figsize=(6, 5))
+        sns.heatmap(
+            cm,
+            annot=True,
+            fmt='d',
+            cmap='Blues',
+            xticklabels=['Diff', 'Same'],
+            yticklabels=['Diff', 'Same']
+        )
+        plt.xlabel('Predicted')
+        plt.ylabel('Ground Truth')
+        plt.title('Confusion Matrix')
+        os.makedirs(Config.RESULTS_RUN_DIR, exist_ok=True)
+        save_path = os.path.join(Config.RESULTS_RUN_DIR, 'confusion_matrix.png')
+        plt.savefig(save_path)
+        plt.close()
 

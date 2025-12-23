@@ -41,6 +41,8 @@ class Config:
     # Image Preprocessing
     IMAGE_SIZE = get('IMAGE_SIZE', 105, int)
     NORMALIZATION_STATS_PATH = get('NORMALIZATION_STATS_PATH', 'data/normalization_stats.npy')
+    # Whether to use dataset normalization stats (mean/std from file) or fallback defaults.
+    USE_DATA_STATS = get('USE_DATA_STATS', True, bool)
 
     # Data Augmentation
     USE_AUGMENTATION = get('USE_AUGMENTATION', True, bool)
@@ -92,6 +94,9 @@ class Config:
     # Loss Function
     LOSS_TYPE = get('LOSS_TYPE', 'contrastive')
     CONTRASTIVE_MARGIN = get('CONTRASTIVE_MARGIN', 1.0, float)
+    # Class weights for asymmetric BCE (penalize different-person errors more strongly)
+    SAME_CLASS_WEIGHT = get('SAME_CLASS_WEIGHT', 1.0, float)      # label = 1
+    DIFF_CLASS_WEIGHT = get('DIFF_CLASS_WEIGHT', 1.0, float)      # label = 0
 
     # Paths
     CHECKPOINT_DIR = get('CHECKPOINT_DIR', 'checkpoints')

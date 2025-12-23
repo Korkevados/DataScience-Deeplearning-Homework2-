@@ -45,33 +45,39 @@ def save_checkpoint(model, optimizer, epoch, is_best=False):
     torch.save(state, Config.BEST_MODEL_PATH)
     print(f"Saved best model to {Config.BEST_MODEL_PATH}")
 
-def plot_training_history(train_losses, val_losses, train_accs, val_accs):
-    """Plots and saves training history."""
+def plot_training_history(train_losses, val_losses, val_epochs, train_accs, val_accs):
+    """Plots and saves training history.
+
+    train_losses / train_accs are per-epoch.
+    val_losses / val_accs are logged at epochs listed in val_epochs.
+    """
     epochs = range(1, len(train_losses) + 1)
-    
+
     plt.figure(figsize=(12, 5))
-    
+
     # Loss Plot
     plt.subplot(1, 2, 1)
     plt.plot(epochs, train_losses, 'b-', label='Training Loss')
-    if val_losses:
-        plt.plot(epochs, val_losses, 'r-', label='Validation Loss')
+    if val_losses and val_epochs:
+        plt.plot(val_epochs, val_losses, 'r-', label='Validation Loss')
     plt.title('Training and Validation Loss')
     plt.xlabel('Epochs')
     plt.ylabel('Loss')
     plt.legend()
-    
+
     # Accuracy Plot
     plt.subplot(1, 2, 2)
     plt.plot(epochs, train_accs, 'b-', label='Training Acc')
-    if val_accs:
-        plt.plot(epochs, val_accs, 'r-', label='Validation Acc')
+    if val_accs and val_epochs:
+        plt.plot(val_epochs, val_accs, 'r-', label='Validation Acc')
     plt.title('Training and Validation Accuracy')
     plt.xlabel('Epochs')
     plt.ylabel('Accuracy')
     plt.legend()
-    
-    # Do not save plot images to disk to keep the results directory lightweight.
+
+    save_path = os.path.join(Config.RESULTS_RUN_DIR, 'training_history.png')
+    plt.savefig(save_path)
+    print(f"Saved training history plot to {save_path}")
     plt.close()
 
 def save_experiment_report(metrics):

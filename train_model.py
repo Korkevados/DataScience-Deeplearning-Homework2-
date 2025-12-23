@@ -68,48 +68,49 @@ def main():
     val_losses, val_accs = [], []
     evaluator = OneShotEvaluator(model, device)
     
+    # Single train/val split and persistent data loaders (faster than rebuilding every epoch)
+    n_pairs = len(base_train_pairs)
+    val_frac = float(Config.TRAIN_VAL_SPLIT)
+    val_count = int(round(n_pairs * val_frac))
+    val_count = max(1, min(val_count, n_pairs - 1))  # keep both splits non-empty
+
+    perm = np.random.permutation(n_pairs)
+    val_idx = perm[:val_count]
+    train_idx = perm[val_count:]
+
+    train_pairs = [base_train_pairs[i] for i in train_idx]
+    val_pairs = [base_train_pairs[i] for i in val_idx]
+
+    train_dataset = LFWPairDataset(
+        pairs_path=None,
+        is_train=True,
+        use_augmentation=True,
+    )
+    train_dataset.pairs = train_pairs
+
+    val_dataset = LFWPairDataset(
+        pairs_path=None,
+        is_train=False,
+        use_augmentation=False,
+    )
+    val_dataset.pairs = val_pairs
+
+    train_loader = DataLoader(
+        train_dataset,
+        batch_size=Config.BATCH_SIZE,
+        shuffle=True,
+        num_workers=Config.NUM_WORKERS,
+        pin_memory=Config.PIN_MEMORY
+    )
+    val_loader = DataLoader(
+        val_dataset,
+        batch_size=Config.BATCH_SIZE,
+        shuffle=False,
+        num_workers=Config.NUM_WORKERS,
+        pin_memory=Config.PIN_MEMORY
+    )
+
     for epoch in range(1, Config.NUM_EPOCHS + 1):
-        # Randomly split training pairs into train/val each epoch (as requested)
-        n_pairs = len(base_train_pairs)
-        val_frac = float(Config.TRAIN_VAL_SPLIT)
-        val_count = int(round(n_pairs * val_frac))
-        val_count = max(1, min(val_count, n_pairs - 1))  # keep both splits non-empty
-
-        perm = np.random.permutation(n_pairs)
-        val_idx = perm[:val_count]
-        train_idx = perm[val_count:]
-
-        epoch_train_pairs = [base_train_pairs[i] for i in train_idx]
-        epoch_val_pairs = [base_train_pairs[i] for i in val_idx]
-
-        train_dataset = LFWPairDataset(
-            pairs_path=None,
-            is_train=True,
-            use_augmentation=True,
-        )
-        train_dataset.pairs = epoch_train_pairs
-
-        val_dataset = LFWPairDataset(
-            pairs_path=None,
-            is_train=False,
-            use_augmentation=False,
-        )
-        val_dataset.pairs = epoch_val_pairs
-
-        train_loader = DataLoader(
-            train_dataset,
-            batch_size=Config.BATCH_SIZE,
-            shuffle=True,
-            num_workers=Config.NUM_WORKERS,
-            pin_memory=Config.PIN_MEMORY
-        )
-        val_loader = DataLoader(
-            val_dataset,
-            batch_size=Config.BATCH_SIZE,
-            shuffle=False,
-            num_workers=Config.NUM_WORKERS,
-            pin_memory=Config.PIN_MEMORY
-        )
 
         model.train()
         running_loss = 0.0
@@ -178,16 +179,23 @@ def main():
             save_checkpoint(model, optimizer, epoch, is_best=True)
     
     logger.close()
-    plot_training_history(train_losses, val_losses, train_accs, val_accs)
+    # Validation runs every epoch now, so val_losses/val_accs have same length as train metrics
+    val_epochs = list(range(1, len(train_losses) + 1)) if val_losses else []
+    plot_training_history(train_losses, val_losses, val_epochs, train_accs, val_accs)
 
     # Final test evaluation ONCE (no augmentation / repeats are used anywhere in evaluation now)
     print("\nRunning FINAL evaluation on Test Set...")
-    final_test_acc = evaluator.evaluate()
+    test_metrics = evaluator.evaluate()
     
-    # Save experiment report
+    # Save experiment report (include detailed test metrics)
     final_metrics = {
         "best_val_accuracy": best_val_acc,
-        "final_test_accuracy": final_test_acc,
+        "final_test_accuracy": test_metrics.get("accuracy", 0.0),
+        "final_test_precision": test_metrics.get("precision", 0.0),
+        "final_test_recall": test_metrics.get("recall", 0.0),
+        "final_test_f1": test_metrics.get("f1", 0.0),
+        "final_test_roc_auc": test_metrics.get("roc_auc", 0.0),
+        "final_test_threshold": test_metrics.get("threshold", 0.5),
         "final_train_loss": train_losses[-1] if train_losses else 0.0,
         "final_train_accuracy": train_accs[-1] if train_accs else 0.0,
         "total_epochs_trained": len(train_losses)
