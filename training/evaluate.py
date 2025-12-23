@@ -195,13 +195,12 @@ class OneShotEvaluator:
         return pairs
 
     def _plot_confusion_matrix(self, labels, preds):
-        cm = confusion_matrix(labels, preds)
-        plt.figure(figsize=(6, 5))
-        sns.heatmap(cm, annot=True, fmt='d', cmap='Blues', xticklabels=['Diff', 'Same'], yticklabels=['Diff', 'Same'])
-        plt.xlabel('Predicted')
-        plt.ylabel('Ground Truth')
-        plt.title('Confusion Matrix')
-        os.makedirs(Config.RESULTS_RUN_DIR, exist_ok=True)
-        plt.savefig(os.path.join(Config.RESULTS_RUN_DIR, 'confusion_matrix.png'))
-        plt.close()
+        """
+        Compute confusion matrix but do not save an image to disk.
+
+        We still calculate it in case you want to extend this method to
+        print or log the matrix, but we avoid creating PNG files in the
+        results directory.
+        """
+        _ = confusion_matrix(labels, preds)
 

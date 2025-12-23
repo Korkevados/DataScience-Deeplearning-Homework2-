@@ -171,20 +171,11 @@ def main():
         scheduler.step(val_loss)
 
         # Checkpoint:
-        # - Always save "best model" immediately when validation accuracy improves
-        # - Save regular epoch checkpoints only every 5 epochs
+        # - Save only the best model (no per-epoch checkpoints)
         is_best = val_acc > best_val_acc
         if is_best:
             best_val_acc = val_acc
             save_checkpoint(model, optimizer, epoch, is_best=True)
-        elif epoch % 5 == 0:
-            save_checkpoint(model, optimizer, epoch, is_best=False)
-        
-        # Visualize some examples
-        if epoch % 5 == 0:
-            with torch.no_grad():
-                # Take last batch from training to visualize
-                visualize_pairs(img1[0], img2[0], labels[0].item(), outputs[0].item(), f"epoch_{epoch}")
     
     logger.close()
     plot_training_history(train_losses, val_losses, train_accs, val_accs)

@@ -27,18 +27,23 @@ class Logger:
         self.writer.close()
 
 def save_checkpoint(model, optimizer, epoch, is_best=False):
-    """Saves model checkpoint."""
+    """
+    Save a checkpoint only when the model is currently the best on validation.
+
+    This avoids storing per-epoch checkpoint files and keeps only the latest
+    best-performing model at Config.BEST_MODEL_PATH.
+    """
+    if not is_best:
+        return
+
     state = {
         'epoch': epoch,
         'state_dict': model.state_dict(),
         'optimizer': optimizer.state_dict(),
     }
-    filepath = os.path.join(Config.CHECKPOINT_DIR, f'checkpoint_epoch_{epoch}.pth')
-    torch.save(state, filepath)
-    
-    if is_best:
-        torch.save(state, Config.BEST_MODEL_PATH)
-        print(f"Saved best model to {Config.BEST_MODEL_PATH}")
+    os.makedirs(Config.CHECKPOINT_DIR, exist_ok=True)
+    torch.save(state, Config.BEST_MODEL_PATH)
+    print(f"Saved best model to {Config.BEST_MODEL_PATH}")
 
 def plot_training_history(train_losses, val_losses, train_accs, val_accs):
     """Plots and saves training history."""
@@ -66,9 +71,7 @@ def plot_training_history(train_losses, val_losses, train_accs, val_accs):
     plt.ylabel('Accuracy')
     plt.legend()
     
-    save_path = os.path.join(Config.RESULTS_RUN_DIR, 'training_history.png')
-    plt.savefig(save_path)
-    print(f"Saved training history plot to {save_path}")
+    # Do not save plot images to disk to keep the results directory lightweight.
     plt.close()
 
 def save_experiment_report(metrics):

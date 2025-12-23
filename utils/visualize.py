@@ -26,10 +26,7 @@ def visualize_pairs(img1, img2, label, prediction, index):
     pred_text = "Same" if prediction > 0.5 else "Different"
     
     plt.suptitle(f"Ground Truth: {label_text} | Pred: {pred_text} ({prediction:.4f})\n{status}")
-    
-    os.makedirs(Config.RESULTS_RUN_DIR, exist_ok=True)
-    save_path = os.path.join(Config.RESULTS_RUN_DIR, f'pair_{index}_{status.lower()}.png')
-    plt.savefig(save_path)
+    # Do not save per-pair images to disk; close the figure to free resources.
     plt.close()
 
 
