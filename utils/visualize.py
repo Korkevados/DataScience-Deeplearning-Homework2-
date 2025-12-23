@@ -1,3 +1,5 @@
+import matplotlib
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 import os
@@ -25,7 +27,9 @@ def visualize_pairs(img1, img2, label, prediction, index):
     
     plt.suptitle(f"Ground Truth: {label_text} | Pred: {pred_text} ({prediction:.4f})\n{status}")
     
-    save_path = os.path.join(Config.RESULTS_DIR, f'pair_{index}_{status.lower()}.png')
+    os.makedirs(Config.RESULTS_RUN_DIR, exist_ok=True)
+    save_path = os.path.join(Config.RESULTS_RUN_DIR, f'pair_{index}_{status.lower()}.png')
     plt.savefig(save_path)
     plt.close()
+
 

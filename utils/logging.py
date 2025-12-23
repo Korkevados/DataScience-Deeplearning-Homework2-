@@ -1,7 +1,10 @@
 import os
 import torch
+import matplotlib
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
+from datetime import datetime
 from torch.utils.tensorboard import SummaryWriter
 from utils.config import Config
 
@@ -13,6 +16,7 @@ class Logger:
         self.writer = SummaryWriter(log_dir=Config.LOG_DIR)
         os.makedirs(Config.CHECKPOINT_DIR, exist_ok=True)
         os.makedirs(Config.RESULTS_DIR, exist_ok=True)
+        os.makedirs(Config.RESULTS_RUN_DIR, exist_ok=True)
 
     def log_metrics(self, mode, loss, accuracy, epoch):
         self.writer.add_scalar(f'{mode}/Loss', loss, epoch)
@@ -62,8 +66,35 @@ def plot_training_history(train_losses, val_losses, train_accs, val_accs):
     plt.ylabel('Accuracy')
     plt.legend()
     
-    save_path = os.path.join(Config.RESULTS_DIR, 'training_history.png')
+    save_path = os.path.join(Config.RESULTS_RUN_DIR, 'training_history.png')
     plt.savefig(save_path)
     print(f"Saved training history plot to {save_path}")
     plt.close()
+
+def save_experiment_report(metrics):
+    """
+    Saves a text report with configuration and results.
+    """
+    timestamp = Config.RUN_ID
+    report_filename = f"experiment_report_{timestamp}.txt"
+    report_path = os.path.join(Config.RESULTS_RUN_DIR, report_filename)
+    
+    with open(report_path, 'w') as f:
+        f.write(f"Experiment Report - {timestamp}\n")
+        f.write("="*40 + "\n\n")
+        
+        f.write("Configuration:\n")
+        f.write("-" * 20 + "\n")
+        for key, value in Config.__dict__.items():
+            if not key.startswith('__') and not callable(value):
+                f.write(f"{key}: {value}\n")
+        f.write("\n")
+        
+        f.write("Results:\n")
+        f.write("-" * 20 + "\n")
+        for key, value in metrics.items():
+            f.write(f"{key}: {value}\n")
+            
+    print(f"Saved experiment report to {report_path}")
+
 

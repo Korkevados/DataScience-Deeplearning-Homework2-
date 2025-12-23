@@ -43,6 +43,21 @@ This will:
 4. Save checkpoints to `checkpoints/`.
 5. Evaluate on the Test set after each epoch.
 
+## LFW Pair Protocol Mode (pairsDevTrain / pairsDevTest)
+If you want to follow the classic LFW verification protocol using the provided pair lists:
+- Training pairs: `Test_train_split/pairsDevTrain.txt`
+- Test pairs: `Test_train_split/pairsDevTest.txt`
+
+Set in `config.env`:
+- `PAIR_SOURCE=lfw_protocol`
+- `LFW_PAIRS_TRAIN_PATH=Test_train_split/pairsDevTrain.txt`
+- `LFW_PAIRS_TEST_PATH=Test_train_split/pairsDevTest.txt`
+
+### Boosting test size via augmentation (optional)
+To evaluate each test pair multiple times with random transforms (test-time augmentation), set:
+- `USE_TEST_AUGMENTATION=true`
+- `TEST_AUGMENTATION_REPEATS=3` (or higher)
+
 ## Configuration (`config.env`)
 Modify `config.env` to change:
 - **Model Architecture**: `ENCODER_CHANNELS`, `EMBEDDING_SIZE`, etc.

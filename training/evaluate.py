@@ -9,6 +9,7 @@ import seaborn as sns
 import os
 from utils.config import Config
 from data_utils.dataset import LFWPairDataset
+from data_utils.lfw_pairs_protocol import parse_lfw_pairs_file
 
 class OneShotEvaluator:
     """
@@ -29,43 +30,111 @@ class OneShotEvaluator:
         # For true one-shot eval, we typically take pairs from the test set people.
         self.dataset_path = Config.DATASET_PATH
         self.test_list_path = Config.TEST_LIST_PATH
+        self._eps = 1e-12
+
+    @staticmethod
+    def _find_best_threshold(probs: np.ndarray, labels: np.ndarray) -> tuple[float, float]:
+        """
+        Finds a threshold in [0,1] that maximizes accuracy for the rule: pred = (prob > threshold).
+
+        Returns:
+            (best_threshold, best_accuracy)
+        """
+        if probs.size == 0:
+            return 0.5, 0.0
+
+        probs = probs.astype(np.float64, copy=False)
+        labels = labels.astype(np.int64, copy=False)
+
+        # Evaluate candidate thresholds at the unique probability values (plus a fixed 0.5 candidate).
+        candidates = np.unique(probs)
+        candidates = np.concatenate([candidates, np.array([0.5], dtype=candidates.dtype)])
+
+        best_t = 0.5
+        best_acc = -1.0
+        for t in candidates:
+            preds = (probs > t).astype(np.int64)
+            acc = float((preds == labels).mean())
+            if acc > best_acc:
+                best_acc = acc
+                best_t = float(t)
+
+        return best_t, best_acc
+
+    def _predict_probs_for_pairs(
+        self,
+        pairs: list[tuple[str, str, int]],
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """
+        Runs the model on a fixed list of pairs and returns:
+          - probs: averaged probability for each pair (shape: [N])
+          - labels: ground-truth labels for each pair (shape: [N])
+
+        Evaluation is deterministic here: a single forward pass per pair, no test-time augmentation.
+        """
+        dataset = LFWPairDataset(pairs_path=None, is_train=False, use_augmentation=False)
+        dataset.pairs = pairs
+
+        loader = torch.utils.data.DataLoader(
+            dataset,
+            batch_size=self.batch_size,
+            shuffle=False,
+            num_workers=Config.NUM_WORKERS,
+        )
+
+        n = len(dataset)
+        sum_probs = np.zeros((n,), dtype=np.float64)
+        labels_np: np.ndarray | None = None
+
+        self.model.eval()
+        with torch.no_grad():
+            pos = 0
+            rep_labels = []
+            for img1, img2, labels in loader:
+                img1 = img1.to(self.device)
+                img2 = img2.to(self.device)
+
+                outputs = self.model(img1, img2).squeeze()
+                batch_probs = outputs.detach().cpu().numpy().astype(np.float64, copy=False)
+
+                bs = batch_probs.shape[0]
+                sum_probs[pos : pos + bs] += batch_probs
+                pos += bs
+
+                rep_labels.append(labels.detach().cpu().numpy())
+
+            labels_np = np.concatenate(rep_labels, axis=0).astype(np.int64)
+
+        probs = sum_probs.astype(np.float64)
+        return probs, labels_np
 
     def evaluate(self, num_trials=500):
         """
         Performs pairwise verification evaluation on the test set.
         """
-        self.model.eval()
-        
-        # Generate test pairs on the fly
-        test_pairs = self._generate_test_pairs(num_trials)
-        test_dataset = LFWPairDataset(pairs_path=None, is_train=False)
-        test_dataset.pairs = test_pairs # Inject pairs manually
-        
-        test_loader = torch.utils.data.DataLoader(
-            test_dataset, 
-            batch_size=self.batch_size, 
-            shuffle=False, 
-            num_workers=Config.NUM_WORKERS
-        )
-        
-        all_labels = []
-        all_preds = []
-        all_probs = []
-        
-        with torch.no_grad():
-            for img1, img2, labels in tqdm(test_loader, desc="Evaluating"):
-                img1 = img1.to(self.device)
-                img2 = img2.to(self.device)
-                
-                # Output is probability of being SAME person (1.0)
-                outputs = self.model(img1, img2).squeeze()
-                
-                all_probs.extend(outputs.cpu().numpy())
-                all_labels.extend(labels.cpu().numpy())
-                
-        all_probs = np.array(all_probs)
-        all_labels = np.array(all_labels)
-        all_preds = (all_probs > 0.5).astype(int)
+        if Config.PAIR_SOURCE == "lfw_protocol":
+            print(f"Using LFW protocol test pairs: {Config.LFW_PAIRS_TEST_PATH}")
+            test_pairs = parse_lfw_pairs_file(Config.LFW_PAIRS_TEST_PATH, Config.DATASET_PATH)
+        else:
+            # Generate test pairs on the fly
+            test_pairs = self._generate_test_pairs(num_trials)
+
+        # Predict probabilities: single clean forward pass per pair (no test-time augmentation).
+        all_probs, all_labels = self._predict_probs_for_pairs(test_pairs)
+
+        # Threshold tuning: fit on LFW protocol "train" pairs and apply to test pairs.
+        threshold = 0.5
+        if Config.PAIR_SOURCE == "lfw_protocol":
+            try:
+                dev_pairs = parse_lfw_pairs_file(Config.LFW_PAIRS_TRAIN_PATH, Config.DATASET_PATH)
+                dev_probs, dev_labels = self._predict_probs_for_pairs(dev_pairs)
+                threshold, dev_acc = self._find_best_threshold(dev_probs, dev_labels)
+                print(f"Threshold tuned on LFW train pairs: best_threshold={threshold:.4f}, dev_acc={dev_acc:.4f}")
+            except Exception as e:
+                print(f"Warning: threshold tuning failed; falling back to 0.5. Reason: {e}")
+                threshold = 0.5
+
+        all_preds = (all_probs > threshold).astype(int)
         
         # Calculate Metrics
         accuracy = accuracy_score(all_labels, all_preds)
@@ -80,6 +149,7 @@ class OneShotEvaluator:
         print("\n" + "="*30)
         print("TEST SET EVALUATION RESULTS")
         print("="*30)
+        print(f"Threshold: {threshold:.4f}")
         print(f"Accuracy:  {accuracy:.4f}")
         print(f"Precision: {precision:.4f}")
         print(f"Recall:    {recall:.4f}")
@@ -131,6 +201,7 @@ class OneShotEvaluator:
         plt.xlabel('Predicted')
         plt.ylabel('Ground Truth')
         plt.title('Confusion Matrix')
-        plt.savefig(os.path.join(Config.RESULTS_DIR, 'confusion_matrix.png'))
+        os.makedirs(Config.RESULTS_RUN_DIR, exist_ok=True)
+        plt.savefig(os.path.join(Config.RESULTS_RUN_DIR, 'confusion_matrix.png'))
         plt.close()
 
