@@ -1,0 +1,251 @@
+125
+Aaron_Peirsol	1	2
+Aaron_Sorkin	1	2
+Abdel_Nasser_Assidi	1	2
+Abdullah	1	3
+Abdullah_al-Attiyah	1	3
+Abel_Pacheco	1	4
+Adam_Sandler	1	3
+Adam_Scott	1	2
+Adolfo_Aguilar_Zinser	1	3
+Ahmed_Chalabi	2	4
+Ai_Sugiyama	2	4
+Aicha_El_Ouafi	1	3
+Akbar_Hashemi_Rafsanjani	1	3
+Akhmed_Zakayev	1	3
+Al_Gore	1	3
+Alan_Ball	1	2
+Alberto_Fujimori	1	2
+Alberto_Ruiz_Gallardon	1	2
+Albrecht_Mentz	1	2
+Alec_Baldwin	1	2
+Alejandro_Toledo	20	38
+Alex_Barros	1	2
+Alex_Sink	2	3
+Alexandra_Stevenson	1	2
+Alexandra_Vodjanikova	1	2
+Ali_Abbas	1	2
+Ali_Khamenei	1	2
+Alice_Fisher	1	2
+Alicia_Silverstone	1	2
+Alimzhan_Tokhtakhounov	1	2
+Alison_Lohman	1	2
+Alvaro_Noboa	1	2
+Alvaro_Silva_Calderon	3	4
+Amanda_Beard	1	2
+Amber_Tamblyn	1	2
+Amelia_Vega	2	4
+Amer_al-Saadi	1	2
+Ana_Guevara	1	5
+Anastasia_Myskina	1	2
+Anders_Fogh_Rasmussen	1	2
+Andre_Agassi	9	18
+Andrew_Weissmann	1	3
+Andy_Roddick	3	15
+Angela_Bassett	2	6
+Angelina_Jolie	3	15
+Anibal_Ibarra	2	3
+Anna_Kournikova	5	9
+Annette_Bening	1	2
+Anthony_Hopkins	1	2
+Antonio_Banderas	2	3
+Antony_Leung	2	3
+Anwar_Ibrahim	1	2
+Arantxa_Sanchez-Vicario	1	2
+Ari_Fleischer	1	13
+Arianna_Huffington	1	2
+Arminio_Fraga	2	6
+Arnold_Palmer	1	2
+Arnoldo_Aleman	1	3
+Aron_Ralston	1	2
+Art_Hoffmann	1	2
+Arturo_Gatti	1	2
+Arye_Mekel	1	2
+Asa_Hutchinson	1	2
+Atal_Bihari_Vajpayee	10	20
+Augusto_Roa_Bastos	1	2
+Azra_Akin	1	4
+Barbara_Walters	1	3
+Barbra_Streisand	1	2
+Barrett_Jackman	1	2
+Barry_Zito	1	2
+Bashar_Assad	1	3
+Ben_Glisan	1	2
+Ben_Howland	1	2
+Benazir_Bhutto	1	2
+Bernard_Landry	1	2
+Bernard_Law	1	2
+Bernardo_Segura	1	2
+Beth_Jones	1	2
+Bijan_Darvish	1	3
+Bijan_Namdar_Zangeneh	1	2
+Bill_Belichick	1	2
+Bill_Callahan	1	2
+Bill_Clinton	4	20
+Bill_Gates	3	11
+Bill_Graham	1	7
+Bill_Nelson	1	2
+Bill_Simon	4	15
+Billy_Crystal	3	5
+Billy_Graham	1	2
+Binyamin_Ben-Eliezer	2	5
+Bo_Ryan	1	2
+Bob_Beauprez	1	2
+Bob_Geldof	1	2
+Bob_Graham	1	5
+Bob_Huggins	1	2
+Bob_Stoops	5	7
+Bobby_Robson	1	2
+Boris_Berezovsky	1	2
+Branko_Crvenkovski	1	3
+Brendan_Hansen	1	2
+Brooke_Shields	1	2
+Bruce_Van_De_Velde	1	2
+Bruce_Weber	1	2
+Bud_Selig	1	2
+Bulent_Ecevit	2	4
+Cameron_Diaz	3	4
+Candie_Kung	1	2
+Carla_Myers	1	2
+Carlos_Menem	1	3
+Carlos_Ruiz	2	3
+Carlos_Vives	1	2
+Carly_Fiorina	1	2
+Carmen_Electra	1	6
+Carol_Moseley_Braun	1	2
+Carolina_Kluft	1	3
+Caroline_Kennedy	1	3
+Carson_Palmer	2	4
+Cate_Blanchett	2	3
+Catherine_Deneuve	2	5
+Catherine_Zeta-Jones	1	4
+Cecilia_Bolocco	1	3
+Cesar_Gaviria	2	5
+Charles_Grassley	1	2
+Charles_Moose	1	3
+Charles_Schumer	1	2
+AJ_Cook	1	Marsha_Thomason	1
+Abdoulaye_Wade	4	Linda_Dano	1
+Abdul_Rahman	1	Magui_Serna	1
+Abdullah_Nasseef	1	Hipolito_Mejia	3
+Abner_Martinez	1	Aidan_Quinn	1
+Aby_Har-Even	1	Ricardo_Lopez_Murphy	2
+Adisai_Bodharamik	1	Jesper_Parnevik	1
+Adrian_Nastase	2	Ham_Pong-sil	1
+Afton_Smith	1	Marcos_Cafu	1
+Ahmed_Ahmed	1	David_Canary	1
+Ahmed_Ibrahim_Bilal	1	Audrey_Lacroix	1
+Ahmed_Lopez	1	Ray_Morrough	1
+Ahmet_Demir	1	Karen_Lynn_Gorney	1
+Ainsworth_Dyer	1	Mary_Sue_Coleman	1
+Aishwarya_Rai	1	Lorne_Michaels	1
+Aiysha_Smith	1	Elijan_Ingram	1
+Akbar_Al_Baker	1	Louisa_Baileche	1
+Akmal_Taher	1	Deena_Burnett	1
+Alain_Ducasse	1	Flavia_Delaroli	1
+Alan_Jackson	1	Geoff_Dixon	1
+Alan_Trammell	1	Lin_Yung_Hsi	1
+Albert_Brooks	1	Alexander_Downer	1
+Alberto_Acosta	1	Manuel_Rosendo	1
+Alberto_Gonzales	1	Li_Changchun	1
+Aldo_Paredes	1	Azmi_Bishara	1
+Alejandro_Lopez	1	Urmila_Matondkar	1
+Alex_Holmes	1	Muhammad_Ibrahim_Bilal	1
+Alex_King	1	Dennis_Erickson	1
+Alex_Wallau	1	Richard_Krajicek	1
+Alexa_Loren	1	MC_Hammer	1
+Alexander_Lukashenko	1	Richard_Haass	1
+Alexander_Payne	1	Patrice_Chereau	1
+Alexandre_Vinokourov	1	Bill_Rainer	1
+Alfonso_Cuaron	1	Marcos_Milinkovic	1
+Alfredo_Moreno	1	Dwayne_Wade	1
+Alfredo_di_Stefano	1	Robert_Pollack	1
+Ali_Bin_Hussein	1	Jean-Luc_Bideau	1
+Ali_Hammoud	1	Geoffrey_Rush	1
+Alina_Kabaeva	1	Amanda_Plumer	1
+Allan_Houston	1	Marwan_Muasher	1
+Allen_Iverson	1	Steven_Spielberg	7
+Ally_Sheedy	1	Arsinee_Khanjian	1
+Aly_Wagner	1	John_Perrota	1
+Amanda_Coetzer	2	Rhett_Warrener	1
+Amy_Cotton	1	Curt_Weldon	1
+Amy_Redford	1	Guillaume_Depardieu	1
+Amy_Smart	1	Cole_Chapman	1
+Anastasia_Kelesidou	1	Maribel_Dominguez	1
+Andrea_Bocelli	1	Glenn_Plummer	1
+Andrea_Yates	1	Andy_Wisecarver	1
+Andrei_Nikolishin	1	Jessica_Lynch	1
+Andres_Manuel_Lopez_Obrador	1	John_Jumper	1
+Andres_Pastrana	1	Juan_Antonio_Samaranch	1
+Andrew_Bernard	1	Colin_Farrell	6
+Andrew_Bunner	1	David_Obey	1
+Andrew_Cuomo	1	Hamad_Bin_Jassim	1
+Andrew_Fastow	1	Suzie_McConnell_Serio	1
+Andrew_Gilligan	1	Hashim_Thaci	2
+Andrew_Jarecki	1	Emily_Mortimer	1
+Andy_Dick	1	Linda_Lingle	1
+Andy_Madikians	1	Solomon_Passy	1
+Andy_Rooney	1	Mike_Krzyzewski	2
+Anette_Hosoi	1	Dan_Dickau	1
+Angel_Maza	1	Juliette_Lewis	1
+Angela_Merkel	1	John_Edwards	6
+Angelica_Romero	1	Hama_Arba_Diallo	1
+Angelo_Genova	1	Denise_Locke	1
+Anjum_Hussain	1	Vaclav_Klaus	1
+Ann_Morgan	1	Garry_Kasparov	2
+Anna_Jones	1	Colleen_Atwood	1
+Anne_Cavers	1	Morgan_Freeman	1
+Anne_Heche	1	Kenneth_Dam	1
+Anne_ONeil	1	Rohinton_Mistry	1
+Anneli_Jaatteenmaki	2	Ron_Dittemore	5
+Anthony_Mazur	1	Ben_Wallace	1
+Anthony_Pisciotti	1	Stephane_Rousseau	1
+Anthony_Rackauckas	1	Jessica_Brungo	1
+Anthony_Scott_Miller	1	Doc_Rivers	1
+Antwun_Echols	1	Henry_Hyde	1
+Anzori_Kikalishvili	1	Milan_Kucan	1
+Aram_Adler	1	Stanley_Nelson	1
+Arnie_Boehm	1	Natasa_Micic	1
+Arthur_Martinez	1	Brad_Wilk	1
+Artieas_Shanks	1	Hrithik_Roshan	1
+Ashanti	4	Tom_Lantos	1
+Ashraf_Ghani	1	Max_von_Sydow	1
+Ashton_Kutcher	3	Julio_Toro	1
+Asif_Hanif	1	John_Connolly	1
+Atsushi_Sato	1	Zinedine_Zidane	5
+BB_King	1	Benjamin_Martinez	1
+BJ_Habibie	1	Daniel_Chin	1
+Baburam_Bhattari	1	Carlos_Fasciolo	1
+Barbara_Bodine	1	Dora_Bakoyianni	1
+Barbara_Boxer	1	Carin_Koch	1
+Barry_Bonds	1	Michael_Rolinee	1
+Barry_Collier	1	Rainer_Schuettler	1
+Barry_Ford	1	Michael_Bloomberg	18
+Barry_Hinson	1	John_Cusack	1
+Bart_Hendricks	1	David_Beckham	8
+Basdeo_Panday	1	Maggie_Smith	1
+Beatriz_Merino	1	Mikhail_Kalashnikov	1
+Ben_Braun	1	Dionyssis_Georgiadis	1
+Ben_Chandler	1	Ralph_Firman	2
+Ben_Kingsley	1	Rob_Marshall	5
+Ben_Lee	1	Mike_Holmgren	1
+Benedita_da_Silva	1	Robert_Weitzel	1
+Benjamin_Bratt	1	Mark_Geragos	1
+Bernard_Giraudeau	1	Eve_Ensler	1
+Bernard_Lord	2	Cheryl_Tiegs	1
+Bettina_Rheims	1	Stephen_Covey	1
+Betty_Garrison	1	Rudy_Tomjanovich	1
+Bill_Bradley	1	Santiago_Botero	1
+Bill_Duffey	1	Catriona_Le_May_Doan	1
+Bill_Kong	1	Herta_Daeubler-Gmelin	2
+Bill_Lerach	1	Lucio_Angulo	1
+Bill_OReilly	1	Kathryn_Bigelow	1
+Bill_Parcells	2	Jong_Wook_Lee	4
+Bill_Pryor	1	Wes_Craven	1
+Bill_Readdy	1	Kirk_Doerger	1
+Bill_Richardson	1	Roger_Grimes	1
+Bill_Stein	1	Chip_Burrus	1
+Bill_Walton	1	Gary_Marshall	1
+Billy_Bob_Thornton	1	Oscar_DLeon	1
+Billy_Joel	1	Edwina_Currie	3
+Bison_Dele	1	John_Stockton	4

@@ -18,10 +18,34 @@ class Logger:
         os.makedirs(Config.RESULTS_DIR, exist_ok=True)
         os.makedirs(Config.RESULTS_RUN_DIR, exist_ok=True)
 
-    def log_metrics(self, mode, loss, accuracy, epoch):
+    def log_metrics(self, mode, loss, accuracy, epoch, dist_same=None, dist_diff=None):
+        """
+        Log metrics to TensorBoard and console.
+        
+        Args:
+            mode: 'train' or 'val'
+            loss: Loss value
+            accuracy: Accuracy value
+            epoch: Current epoch
+            dist_same: Optional mean distance for same pairs (for contrastive loss)
+            dist_diff: Optional mean distance for different pairs (for contrastive loss)
+        """
         self.writer.add_scalar(f'{mode}/Loss', loss, epoch)
         self.writer.add_scalar(f'{mode}/Accuracy', accuracy, epoch)
-        print(f"{mode.capitalize()} - Epoch {epoch}: Loss={loss:.4f}, Acc={accuracy:.4f}")
+        
+        # Log distance statistics for contrastive loss
+        if dist_same is not None and dist_diff is not None:
+            self.writer.add_scalar(f'{mode}/Dist_Same', dist_same, epoch)
+            self.writer.add_scalar(f'{mode}/Dist_Diff', dist_diff, epoch)
+            
+            # Sanity check: mean(D_same) should be < mean(D_diff) after a few epochs
+            if dist_same >= dist_diff and epoch > 2:
+                print(f"⚠ WARNING: {mode.capitalize()} - Epoch {epoch}: mean(D_same)={dist_same:.4f} >= mean(D_diff)={dist_diff:.4f}")
+                print("   This may indicate the contrastive loss pipeline is not working correctly.")
+            
+            print(f"{mode.capitalize()} - Epoch {epoch}: Loss={loss:.4f}, Acc={accuracy:.4f}, D_same={dist_same:.4f}, D_diff={dist_diff:.4f}")
+        else:
+            print(f"{mode.capitalize()} - Epoch {epoch}: Loss={loss:.4f}, Acc={accuracy:.4f}")
 
     def close(self):
         self.writer.close()
@@ -83,10 +107,14 @@ def plot_training_history(train_losses, val_losses, val_epochs, train_accs, val_
 def save_experiment_report(metrics):
     """
     Saves a text report with configuration and results.
+    Only includes relevant parameters based on current settings.
     """
     timestamp = Config.RUN_ID
     report_filename = f"experiment_report_{timestamp}.txt"
     report_path = os.path.join(Config.RESULTS_RUN_DIR, report_filename)
+    
+    # Get only relevant parameters
+    relevant_params = Config._get_relevant_params()
     
     with open(report_path, 'w') as f:
         f.write(f"Experiment Report - {timestamp}\n")
@@ -94,9 +122,8 @@ def save_experiment_report(metrics):
         
         f.write("Configuration:\n")
         f.write("-" * 20 + "\n")
-        for key, value in Config.__dict__.items():
-            if not key.startswith('__') and not callable(value):
-                f.write(f"{key}: {value}\n")
+        for key, value in relevant_params.items():
+            f.write(f"{key}: {value}\n")
         f.write("\n")
         
         f.write("Results:\n")

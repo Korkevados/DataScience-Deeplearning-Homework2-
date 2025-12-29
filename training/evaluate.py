@@ -34,27 +34,56 @@ class OneShotEvaluator:
         self._eps = 1e-12
 
     @staticmethod
-    def _find_best_threshold(probs: np.ndarray, labels: np.ndarray) -> tuple[float, float]:
+    def _find_best_threshold(scores: np.ndarray, labels: np.ndarray, is_distance: bool = False) -> tuple[float, float]:
         """
-        Finds a threshold in [0,1] that maximizes accuracy for the rule: pred = (prob > threshold).
-
+        Finds a threshold that maximizes accuracy.
+        
+        For probabilities (BCE): pred = (score > threshold)
+        For distances (contrastive): pred = (distance < threshold)
+        
+        Args:
+            scores: Probability scores OR -distance scores (when is_distance=True)
+            labels: Ground truth labels
+            is_distance: If True, scores are -distance (need to convert back to distances)
+        
         Returns:
-            (best_threshold, best_accuracy)
+            (best_threshold, best_accuracy) - threshold is in distance space (positive) when is_distance=True
         """
-        if probs.size == 0:
+        if scores.size == 0:
             return 0.5, 0.0
 
-        probs = probs.astype(np.float64, copy=False)
+        scores = scores.astype(np.float64, copy=False)
         labels = labels.astype(np.int64, copy=False)
 
-        # Evaluate candidate thresholds at the unique probability values (plus a fixed 0.5 candidate).
-        candidates = np.unique(probs)
-        candidates = np.concatenate([candidates, np.array([0.5], dtype=candidates.dtype)])
-
-        best_t = 0.5
+        if is_distance:
+            # Convert -distance scores back to distances
+            distances = -scores
+            # Evaluate candidate thresholds at the unique distance values
+            candidates = np.unique(distances)
+            # Add default threshold (e.g., margin/2)
+            default_threshold = Config.CONTRASTIVE_MARGIN / 2
+            candidates = np.concatenate([candidates, np.array([default_threshold], dtype=candidates.dtype)])
+            # Sort to ensure deterministic behavior
+            candidates = np.sort(candidates)
+            best_t = default_threshold
+        else:
+            # For probabilities: evaluate at unique score values
+            candidates = np.unique(scores)
+            # Add 0.5 as default
+            candidates = np.concatenate([candidates, np.array([0.5], dtype=candidates.dtype)])
+            # Sort to ensure deterministic behavior
+            candidates = np.sort(candidates)
+            best_t = 0.5
+        
         best_acc = -1.0
         for t in candidates:
-            preds = (probs > t).astype(np.int64)
+            if is_distance:
+                # For distances: smaller distance = same person (label=1)
+                preds = (distances < t).astype(np.int64)
+            else:
+                # For probabilities: higher probability = same person (label=1)
+                preds = (scores > t).astype(np.int64)
+            
             acc = float((preds == labels).mean())
             if acc > best_acc:
                 best_acc = acc
@@ -68,9 +97,12 @@ class OneShotEvaluator:
     ) -> tuple[np.ndarray, np.ndarray]:
         """
         Runs the model on a fixed list of pairs and returns:
-          - probs: averaged probability for each pair (shape: [N])
+          - scores: probability scores (BCE) or distance scores (contrastive) for each pair (shape: [N])
           - labels: ground-truth labels for each pair (shape: [N])
 
+        For contrastive loss: returns -distance as score (smaller distance = higher score)
+        For BCE loss: returns probability scores
+        
         Evaluation is deterministic here: a single forward pass per pair, no test-time augmentation.
         """
         dataset = LFWPairDataset(pairs_path=None, is_train=False, use_augmentation=False)
@@ -84,7 +116,7 @@ class OneShotEvaluator:
         )
 
         n = len(dataset)
-        sum_probs = np.zeros((n,), dtype=np.float64)
+        sum_scores = np.zeros((n,), dtype=np.float64)
         labels_np: np.ndarray | None = None
 
         self.model.eval()
@@ -95,19 +127,30 @@ class OneShotEvaluator:
                 img1 = img1.to(self.device)
                 img2 = img2.to(self.device)
 
-                outputs = self.model(img1, img2).squeeze()
-                batch_probs = outputs.detach().cpu().numpy().astype(np.float64, copy=False)
+                # Forward - depends on loss type
+                if Config.LOSS_TYPE == 'contrastive':
+                    # Get embeddings and compute distance
+                    emb1 = self.model.forward_one(img1)
+                    emb2 = self.model.forward_one(img2)
+                    distance = torch.norm(emb1 - emb2, p=2, dim=1)
+                    # For contrastive: use -distance as score (smaller distance = higher score)
+                    # This allows ROC AUC to work correctly (higher score = more similar)
+                    batch_scores = (-distance).detach().cpu().numpy().astype(np.float64, copy=False)
+                else:
+                    # BCE loss: use probability output
+                    outputs = self.model(img1, img2).squeeze()
+                    batch_scores = outputs.detach().cpu().numpy().astype(np.float64, copy=False)
 
-                bs = batch_probs.shape[0]
-                sum_probs[pos : pos + bs] += batch_probs
+                bs = batch_scores.shape[0]
+                sum_scores[pos : pos + bs] += batch_scores
                 pos += bs
 
                 rep_labels.append(labels.detach().cpu().numpy())
 
             labels_np = np.concatenate(rep_labels, axis=0).astype(np.int64)
 
-        probs = sum_probs.astype(np.float64)
-        return probs, labels_np
+        scores = sum_scores.astype(np.float64)
+        return scores, labels_np
 
     def evaluate(self, num_trials=500):
         """
@@ -120,22 +163,42 @@ class OneShotEvaluator:
             # Generate test pairs on the fly
             test_pairs = self._generate_test_pairs(num_trials)
 
-        # Predict probabilities: single clean forward pass per pair (no test-time augmentation).
-        all_probs, all_labels = self._predict_probs_for_pairs(test_pairs)
+        # Predict scores: single clean forward pass per pair (no test-time augmentation).
+        # For contrastive: scores are -distance (smaller distance = higher score)
+        # For BCE: scores are probabilities
+        all_scores, all_labels = self._predict_probs_for_pairs(test_pairs)
+        is_distance_based = (Config.LOSS_TYPE == 'contrastive')
 
         # Threshold tuning: fit on LFW protocol "train" pairs and apply to test pairs.
-        threshold = 0.5
+        if is_distance_based:
+            # For contrastive: default threshold is margin/2
+            threshold = Config.CONTRASTIVE_MARGIN / 2
+        else:
+            threshold = 0.5
+            
         if Config.PAIR_SOURCE == "lfw_protocol":
             try:
                 dev_pairs = parse_lfw_pairs_file(Config.LFW_PAIRS_TRAIN_PATH, Config.DATASET_PATH)
-                dev_probs, dev_labels = self._predict_probs_for_pairs(dev_pairs)
-                threshold, dev_acc = self._find_best_threshold(dev_probs, dev_labels)
+                dev_scores, dev_labels = self._predict_probs_for_pairs(dev_pairs)
+                threshold, dev_acc = self._find_best_threshold(dev_scores, dev_labels, is_distance=is_distance_based)
                 print(f"Threshold tuned on LFW train pairs: best_threshold={threshold:.4f}, dev_acc={dev_acc:.4f}")
             except Exception as e:
-                print(f"Warning: threshold tuning failed; falling back to 0.5. Reason: {e}")
-                threshold = 0.5
+                print(f"Warning: threshold tuning failed; falling back to default. Reason: {e}")
+                if is_distance_based:
+                    threshold = Config.CONTRASTIVE_MARGIN / 2
+                else:
+                    threshold = 0.5
 
-        all_preds = (all_probs > threshold).astype(int)
+        # Predictions: for distances use < threshold, for probabilities use > threshold
+        if is_distance_based:
+            # For contrastive: all_scores are -distance, so we need to convert back to distance
+            # Or we can use: if -distance > -threshold, then distance < threshold
+            # Since all_scores = -distance, we check: all_scores > -threshold
+            # But it's cleaner to work with distances directly
+            all_distances = -all_scores  # Convert back to distances
+            all_preds = (all_distances < threshold).astype(int)
+        else:
+            all_preds = (all_scores > threshold).astype(int)
         
         # Calculate Metrics
         accuracy = accuracy_score(all_labels, all_preds)
@@ -143,7 +206,8 @@ class OneShotEvaluator:
         recall = recall_score(all_labels, all_preds, zero_division=0)
         f1 = f1_score(all_labels, all_preds, zero_division=0)
         try:
-            auc = roc_auc_score(all_labels, all_probs)
+            # ROC AUC: use scores directly (for contrastive, scores = -distance, higher = more similar)
+            auc = roc_auc_score(all_labels, all_scores)
         except ValueError:
             auc = 0.5
 
@@ -161,15 +225,43 @@ class OneShotEvaluator:
         # Save confusion matrix image
         self._plot_confusion_matrix(all_labels, all_preds)
 
-        # Save one correct and one incorrect prediction visualization (if available)
-        # We pick the first index of each type for simplicity.
-        correct_indices = np.where(all_preds == all_labels)[0]
-        incorrect_indices = np.where(all_preds != all_labels)[0]
+        # Categorize predictions for detailed error analysis
+        # False Positive: label=0 (different people), pred=1 (predicted same) - אנשים שונים שזוהו כאותו אדם
+        false_positives = np.where((all_labels == 0) & (all_preds == 1))[0]
+        # False Negative: label=1 (same person), pred=0 (predicted different) - אותו אדם שזוהה כשונים
+        false_negatives = np.where((all_labels == 1) & (all_preds == 0))[0]
+        # True Positives: label=1, pred=1 (correct same person)
+        true_positives = np.where((all_labels == 1) & (all_preds == 1))[0]
+        # True Negatives: label=0, pred=0 (correct different people)
+        true_negatives = np.where((all_labels == 0) & (all_preds == 0))[0]
 
-        def _save_example(idx: int, tag: str) -> None:
+        def _extract_person_info(img_path: str) -> tuple[str, str]:
+            """Extract person name and image number from path.
+            Expected format: <dataset_root>/<person>/<person>_<index:04d>.jpg
+            Returns: (person_name, image_number)
+            """
+            import pathlib
+            path = pathlib.Path(img_path)
+            person_name = path.parent.name
+            # Extract image number from filename (e.g., "Person_0001.jpg" -> "0001")
+            filename = path.stem  # Gets filename without extension
+            if '_' in filename:
+                # Format: person_name_index
+                parts = filename.rsplit('_', 1)
+                if len(parts) == 2:
+                    return person_name, parts[1]
+            return person_name, "?"
+
+        def _save_example(idx: int, tag: str, error_type: str = "") -> None:
             if idx is None:
                 return
             pair = test_pairs[int(idx)]
+            img1_path, img2_path, label = pair
+            
+            # Extract person information
+            person1, img_num1 = _extract_person_info(img1_path)
+            person2, img_num2 = _extract_person_info(img2_path)
+            
             ds = LFWPairDataset(pairs_path=None, is_train=False, use_augmentation=False)
             ds.pairs = [pair]
             loader = torch.utils.data.DataLoader(ds, batch_size=1, shuffle=False, num_workers=0)
@@ -177,13 +269,36 @@ class OneShotEvaluator:
                 for img1, img2, labels in loader:
                     img1 = img1.to(self.device)
                     img2 = img2.to(self.device)
-                    # Use precomputed probability for this pair
-                    prob = float(all_probs[int(idx)])
-                    visualize_pairs(img1[0], img2[0], float(labels[0].item()), prob, f"test_{tag}")
+                    # Use precomputed score and prediction for this pair
+                    score = float(all_scores[int(idx)])
+                    pred = int(all_preds[int(idx)])  # Actual prediction (0 or 1)
+                    # For visualization, convert distance-based score to probability-like value
+                    if is_distance_based:
+                        # Convert -distance back to a probability-like value for visualization
+                        distance = -score
+                        prob_viz = np.exp(-distance)  # Simple conversion for visualization
+                    else:
+                        prob_viz = score
+                    # Include error type in filename for better organization
+                    full_tag = f"test_{tag}_{error_type}" if error_type else f"test_{tag}"
+                    # Pass the actual prediction (0 or 1) to visualize_pairs, not the score
+                    visualize_pairs(img1[0], img2[0], float(labels[0].item()), prob_viz, full_tag, 
+                                   person1, img_num1, person2, img_num2, actual_prediction=pred)
                     break
 
-        _save_example(int(correct_indices[0]) if correct_indices.size > 0 else None, "correct")
-        _save_example(int(incorrect_indices[0]) if incorrect_indices.size > 0 else None, "incorrect")
+        # Save 3 examples of each error type
+        num_examples = 3
+        for i in range(min(num_examples, len(false_positives))):
+            _save_example(int(false_positives[i]), f"incorrect_{i+1}", "false_positive")
+        
+        for i in range(min(num_examples, len(false_negatives))):
+            _save_example(int(false_negatives[i]), f"incorrect_{i+1}", "false_negative")
+        
+        # Also save some correct examples for comparison
+        if true_positives.size > 0:
+            _save_example(int(true_positives[0]), "correct", "true_positive")
+        if true_negatives.size > 0:
+            _save_example(int(true_negatives[0]), "correct", "true_negative")
 
         return {
             "threshold": float(threshold),

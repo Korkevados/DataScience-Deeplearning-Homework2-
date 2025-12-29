@@ -19,3 +19,10 @@ __pycache__/*
 *.pyzwzwzwz
 *.png
 results/
+OPTUNA/*
+REPORT/*
+generate_report.py
+generate_all_studies_summary.py
+create_deployment_package.py
+optuna_study.db
+report_aggregate.py

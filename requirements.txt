@@ -9,3 +9,4 @@ python-dotenv
 numpy
 Pillow
 matplotlib
+python-docx

@@ -24,13 +24,31 @@ def main():
 
     # Load Dataset
     print("\nLoading Datasets...")
-    base_train_pairs = None
     if Config.PAIR_SOURCE == "lfw_protocol":
-        print(f"Using LFW protocol training pairs: {Config.LFW_PAIRS_TRAIN_PATH}")
-        base_train_pairs = parse_lfw_pairs_file(Config.LFW_PAIRS_TRAIN_PATH, Config.DATASET_PATH)
+        # Use pre-split train and validation files
+        print(f"Loading train pairs: {Config.LFW_PAIRS_TRAIN_PATH}")
+        print(f"Loading validation pairs: {Config.LFW_PAIRS_VAL_PATH}")
+        train_pairs = parse_lfw_pairs_file(Config.LFW_PAIRS_TRAIN_PATH, Config.DATASET_PATH)
+        val_pairs = parse_lfw_pairs_file(Config.LFW_PAIRS_VAL_PATH, Config.DATASET_PATH)
     else:
         train_dataset_full = LFWPairDataset(pairs_path='data/train_pairs.npy', is_train=True)
         base_train_pairs = list(train_dataset_full.pairs)
+        
+        # Split dynamically
+        n_pairs = len(base_train_pairs)
+        val_frac = float(Config.TRAIN_VAL_SPLIT)
+        val_count = int(round(n_pairs * val_frac))
+        val_count = max(1, min(val_count, n_pairs - 1))
+
+        perm = np.random.permutation(n_pairs)
+        val_idx = perm[:val_count]
+        train_idx = perm[val_count:]
+
+        train_pairs = [base_train_pairs[i] for i in train_idx]
+        val_pairs = [base_train_pairs[i] for i in val_idx]
+    
+    print(f"Train pairs: {len(train_pairs)}")
+    print(f"Validation pairs: {len(val_pairs)}")
     
     # Initialize Model
     print("\nInitializing Model...")
@@ -45,6 +63,12 @@ def main():
             lr=Config.LEARNING_RATE, 
             weight_decay=Config.WEIGHT_DECAY
         )
+    elif Config.OPTIMIZER == 'adamw':
+        optimizer = optim.AdamW(
+            model.parameters(), 
+            lr=Config.LEARNING_RATE, 
+            weight_decay=Config.WEIGHT_DECAY
+        )
     else:
         optimizer = optim.SGD(
             model.parameters(), 
@@ -54,32 +78,36 @@ def main():
         )
         
     # LR Scheduler
-    scheduler = optim.lr_scheduler.ReduceLROnPlateau(
-        optimizer, 
-        mode='min', 
-        factor=Config.LR_FACTOR, 
-        patience=Config.LR_PATIENCE
-    )
+    if Config.LR_SCHEDULER == 'reduce_on_plateau':
+        scheduler = optim.lr_scheduler.ReduceLROnPlateau(
+            optimizer, 
+            mode='min', 
+            factor=Config.LR_FACTOR, 
+            patience=Config.LR_PATIENCE
+        )
+    elif Config.LR_SCHEDULER == 'stepLR':
+        scheduler = optim.lr_scheduler.StepLR(
+            optimizer,
+            step_size=Config.LR_PATIENCE,
+            gamma=Config.LR_FACTOR
+        )
+    else:
+        # Default to ReduceLROnPlateau
+        scheduler = optim.lr_scheduler.ReduceLROnPlateau(
+            optimizer, 
+            mode='min', 
+            factor=Config.LR_FACTOR, 
+            patience=Config.LR_PATIENCE
+        )
     
     # Training Loop
     print("\nStarting Training...")
     best_val_acc = 0.0
+    best_val_loss = float('inf')
+    early_stopping_counter = 0
     train_losses, train_accs = [], []
     val_losses, val_accs = [], []
     evaluator = OneShotEvaluator(model, device)
-    
-    # Single train/val split and persistent data loaders (faster than rebuilding every epoch)
-    n_pairs = len(base_train_pairs)
-    val_frac = float(Config.TRAIN_VAL_SPLIT)
-    val_count = int(round(n_pairs * val_frac))
-    val_count = max(1, min(val_count, n_pairs - 1))  # keep both splits non-empty
-
-    perm = np.random.permutation(n_pairs)
-    val_idx = perm[:val_count]
-    train_idx = perm[val_count:]
-
-    train_pairs = [base_train_pairs[i] for i in train_idx]
-    val_pairs = [base_train_pairs[i] for i in val_idx]
 
     train_dataset = LFWPairDataset(
         pairs_path=None,
@@ -111,20 +139,40 @@ def main():
     )
 
     for epoch in range(1, Config.NUM_EPOCHS + 1):
-
         model.train()
         running_loss = 0.0
         correct = 0
         total = 0
+        
+        # For contrastive loss: track distances
+        all_distances = []
+        all_labels_list = []
         
         loop = tqdm(train_loader, desc=f"Epoch {epoch}/{Config.NUM_EPOCHS}")
         
         for img1, img2, labels in loop:
             img1, img2, labels = img1.to(device), img2.to(device), labels.to(device)
             
-            # Forward
-            outputs = model(img1, img2).squeeze()
-            loss = criterion(outputs, labels)
+            # Forward - depends on loss type
+            if Config.LOSS_TYPE == 'contrastive':
+                # Get embeddings for contrastive loss
+                emb1 = model.forward_one(img1)
+                emb2 = model.forward_one(img2)
+                loss = criterion(emb1, emb2, labels)
+                
+                # Calculate distance for metrics
+                distance = torch.norm(emb1 - emb2, p=2, dim=1)
+                all_distances.append(distance.detach().cpu())
+                all_labels_list.append(labels.detach().cpu())
+                
+                # For accuracy: use distance threshold (less meaningful for contrastive)
+                threshold = Config.CONTRASTIVE_MARGIN / 2
+                preds = (distance < threshold).float()
+            else:
+                # BCE loss: use probability output
+                outputs = model(img1, img2).squeeze()
+                loss = criterion(outputs, labels)
+                preds = (outputs > 0.5).float()
             
             # Backward
             optimizer.zero_grad()
@@ -133,7 +181,6 @@ def main():
             
             # Metrics
             running_loss += loss.item()
-            preds = (outputs > 0.5).float()
             correct += (preds == labels).sum().item()
             total += labels.size(0)
             
@@ -145,20 +192,47 @@ def main():
         train_losses.append(epoch_loss)
         train_accs.append(epoch_acc)
         
-        logger.log_metrics("train", epoch_loss, epoch_acc, epoch)
+        # Calculate distance statistics for contrastive loss
+        dist_same = None
+        dist_diff = None
+        if Config.LOSS_TYPE == 'contrastive' and all_distances:
+            all_distances_tensor = torch.cat(all_distances)
+            all_labels_tensor = torch.cat(all_labels_list)
+            dist_same = all_distances_tensor[all_labels_tensor == 1].mean().item() if (all_labels_tensor == 1).any() else 0.0
+            dist_diff = all_distances_tensor[all_labels_tensor == 0].mean().item() if (all_labels_tensor == 0).any() else 0.0
+        
+        logger.log_metrics("train", epoch_loss, epoch_acc, epoch, dist_same, dist_diff)
 
         # Validation (no augmentation, split resampled each epoch)
         model.eval()
         val_running_loss = 0.0
         val_correct = 0
         val_total = 0
+        
+        # For contrastive loss: track distances
+        val_all_distances = []
+        val_all_labels_list = []
+        
         with torch.no_grad():
             for img1, img2, labels in tqdm(val_loader, desc="Validating", leave=False):
                 img1, img2, labels = img1.to(device), img2.to(device), labels.to(device)
-                outputs = model(img1, img2).squeeze()
-                loss = criterion(outputs, labels)
+                
+                # Forward - depends on loss type
+                if Config.LOSS_TYPE == 'contrastive':
+                    emb1 = model.forward_one(img1)
+                    emb2 = model.forward_one(img2)
+                    loss = criterion(emb1, emb2, labels)
+                    distance = torch.norm(emb1 - emb2, p=2, dim=1)
+                    val_all_distances.append(distance.cpu())
+                    val_all_labels_list.append(labels.cpu())
+                    threshold = Config.CONTRASTIVE_MARGIN / 2
+                    preds = (distance < threshold).float()
+                else:
+                    outputs = model(img1, img2).squeeze()
+                    loss = criterion(outputs, labels)
+                    preds = (outputs > 0.5).float()
+                
                 val_running_loss += loss.item()
-                preds = (outputs > 0.5).float()
                 val_correct += (preds == labels).sum().item()
                 val_total += labels.size(0)
 
@@ -166,10 +240,23 @@ def main():
         val_acc = val_correct / max(val_total, 1)
         val_losses.append(val_loss)
         val_accs.append(val_acc)
-        logger.log_metrics("val", val_loss, val_acc, epoch)
+        
+        # Calculate distance statistics for contrastive loss
+        val_dist_same = None
+        val_dist_diff = None
+        if Config.LOSS_TYPE == 'contrastive' and val_all_distances:
+            val_all_distances_tensor = torch.cat(val_all_distances)
+            val_all_labels_tensor = torch.cat(val_all_labels_list)
+            val_dist_same = val_all_distances_tensor[val_all_labels_tensor == 1].mean().item() if (val_all_labels_tensor == 1).any() else 0.0
+            val_dist_diff = val_all_distances_tensor[val_all_labels_tensor == 0].mean().item() if (val_all_labels_tensor == 0).any() else 0.0
+        
+        logger.log_metrics("val", val_loss, val_acc, epoch, val_dist_same, val_dist_diff)
 
-        # Scheduler based on validation loss (better proxy for generalization than train loss)
-        scheduler.step(val_loss)
+        # Scheduler step
+        if Config.LR_SCHEDULER == 'reduce_on_plateau':
+            scheduler.step(val_loss)
+        elif Config.LR_SCHEDULER == 'stepLR':
+            scheduler.step()
 
         # Checkpoint:
         # - Save only the best model (no per-epoch checkpoints)
@@ -177,6 +264,21 @@ def main():
         if is_best:
             best_val_acc = val_acc
             save_checkpoint(model, optimizer, epoch, is_best=True)
+        
+        # Early Stopping based on validation loss
+        if val_loss < best_val_loss:
+            best_val_loss = val_loss
+            early_stopping_counter = 0
+            print(f"Validation loss improved to {best_val_loss:.6f}")
+        else:
+            early_stopping_counter += 1
+            print(f"Validation loss did not improve. Patience: {early_stopping_counter}/{Config.EARLY_STOPPING_PATIENCE}")
+        
+        if early_stopping_counter >= Config.EARLY_STOPPING_PATIENCE:
+            print(f"\nEarly stopping triggered after {epoch} epochs. No improvement in validation loss for {Config.EARLY_STOPPING_PATIENCE} epochs.")
+            print(f"Best validation loss: {best_val_loss:.6f}")
+            print(f"Best validation accuracy: {best_val_acc:.4f}")
+            break
     
     logger.close()
     # Validation runs every epoch now, so val_losses/val_accs have same length as train metrics
